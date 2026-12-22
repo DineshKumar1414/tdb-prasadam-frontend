@@ -1,22 +1,22 @@
 ## Problem
-Counter staff need a dedicated lookup screen to view prasadam orders (collection date, devotee name, items, total in ₹, and status), filter by collection date and status, search by phone number, paginate results, preserve filters/page across refresh, and cancel orders after confirmation.
+Ensure the prasadam items list, cart, and order form work smoothly on 360 px wide mobile screens with no horizontal overflow, support a 100% keyboard-only ordering flow, provide proper accessible labels and screen-reader error announcements, and meet WCAG 2.1 AA color contrast.
 
 ## Assumptions
-- URL query parameters (`?view=orders&status=...&date=...&phone=...&page=...`) are the source of truth for preserving active view, filters, and pagination across page refreshes.
-- Changing any filter (`status`, `date`, or `phone`) automatically resets `page` to `1`.
-- Cancelling an order updates the order's `status` in-place to `CANCELLED` in UI state immediately without reloading the page.
-- `Escape` key or backdrop click dismisses the cancellation confirmation modal (unless a cancellation request is currently in flight).
+- On mobile/tablet viewports (`< lg`), a sticky bottom cart bar (`Mobile Cart Summary`) appears when the cart is non-empty so devotees can see their item count and `₹` total and jump straight to checkout without scrolling past all items.
+- Darkened the `muted` color token from `#857A70` to `#635950` in `tailwind.config.js` so secondary text exceeds the 4.5:1 WCAG AA contrast ratio on both Warm Ivory (`#FAF7F0`) and White (`#FFFFFF`) surfaces.
+- On form validation failure, focus automatically moves to the first invalid field while an `aria-live="polite"` region announces the error count and each invalid field exposes `aria-invalid="true"` + `aria-describedby` + `role="alert"`.
 
 ## Decisions & trade-offs
-- Synced filter/page state using `window.history.replaceState` instead of adding `react-router-dom`, keeping dependencies minimal while satisfying deep-linking and refresh persistence.
-- Added `ordersRequestIdRef` in `OrdersList` to discard stale `getOrders()` responses if staff change filters or pages rapidly.
+- Added a **Skip to main content** link (`sr-only focus:not-sr-only`) before the navbar so keyboard users can bypass navigation links in one keystroke.
+- Verified keyboard-only end-to-end ordering via an automated test (`AccessibilityAndMobile.test.tsx`) rather than relying only on manual walkthroughs.
 
 ## How to test
 - **Commands**:
-  - `npm test` (`src/components/__tests__/OrdersList.test.tsx`)
+  - `npm test` (`src/components/__tests__/AccessibilityAndMobile.test.tsx`)
   - `npm run build` (`tsc && vite build`)
-- **Steps in UI** (`npm run dev` at `http://localhost:5173`):
-  1. Click **Staff Orders** in the navbar.
-  2. Navigate to page 2, then filter by status `Confirmed`: verify only `CONFIRMED` orders appear and page resets to 1.
-  3. Navigate to page 2 and refresh the browser (`F5`): verify `Staff Orders`, `Confirmed` filter, and `Page 2` persist.
-  4. Click **Cancel Order**, confirm in the dialog, and verify the order badge updates to `CANCELLED` immediately without reloading.
+- **Keyboard walkthrough (no mouse)**:
+  1. `Tab` to **Skip to main content** and press `Enter`.
+  2. `Tab` to an active item's **Order Prasadam** button and press `Enter`.
+  3. `Tab` through **Devotee Name**, **Phone Number**, **Collection Counter**, **Collection Date**, and **Place Prasadam Order**, then press `Enter` to confirm.
+- **360 px mobile check**:
+  1. Open DevTools at `360px` width and verify zero horizontal overflow and sticky mobile cart bar behavior.

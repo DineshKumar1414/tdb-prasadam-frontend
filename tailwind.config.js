@@ -55,7 +55,7 @@ export default {
         background: '#FAF7F0',
         surface: '#FFFFFF',
         text: '#302722',
-        muted: '#857A70',
+        muted: '#635950',
         border: '#E9E0D5',
       }
     },
