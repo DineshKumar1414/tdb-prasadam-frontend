@@ -1,25 +1,23 @@
 ## Problem
-Allow devotees to select a temple, browse its prasadam items with prices in rupees, search items by name in real time, clearly distinguish inactive items (preventing ordering), and handle loading, no-match, and network error recovery states.
+Allow devotees to add prasadam items to a persistent cart, adjust quantities or remove items with rupee line totals and overall total, and enter validated collection details (devotee name, phone number, temple collection counter, and non-past collection date).
 
 ## Assumptions
-- Once `getTemples()` resolves, the app defaults to the first temple so devotees immediately see its prasadam items without an extra selection step.
-- Inactive prasadam items remain visible in the temple catalog for transparency, labeled with an `Inactive` badge and a disabled `Not Available` button (`aria-disabled="true"`).
-- Search performs case-insensitive substring matching on item `name` after trimming leading/trailing whitespace.
-- Clicking **Try Again** on a failed load retries `getTemples()` or `getItems(selectedTempleId)` while preserving the currently selected temple.
-- Clicking **Order Prasadam** on an active item is wired to an optional `onAddItem` prop in P1 and will be connected to the cart in P2.
+- Cart state is persisted in `localStorage` (`tdb_prasadam_cart_v1`) with safe JSON parsing so corrupted storage cannot break the UI.
+- Orders belong to a single temple; if a devotee switches temples while the cart holds items from another temple, an inline alert prompts them to clear the cart and disables submission.
+- Inactive collection counters are listed in the dropdown with an `— Inactive` label and disabled so devotees cannot select them.
+- Indian mobile numbers accept optional `+91`, `91`, or leading `0` prefixes and normalize to 10 digits starting with `6–9`.
+- Collection date validation uses local calendar date (`YYYY-MM-DD`) rather than UTC to avoid off-by-one errors in IST.
 
 ## Decisions & trade-offs
-- Used skeleton placeholder cards instead of a full-screen spinner to avoid layout shifts during simulated 200–1000 ms network latency.
-- Rendered prices with the Indian Rupee symbol (`₹`) and separated `TempleSelector` and `PrasadamList` into independent components for clean testing and P2/P3 composition.
-- Kept data-fetching state in `App.tsx` with `useCallback`/`useEffect` instead of adding a third-party fetching library to keep the base P1 bundle minimal.
+- Implemented a lightweight `useCart` custom hook instead of Redux/Zustand to keep state local, explicit, and dependency-free.
+- Kept form submission in P2 as client-side validation + status preview; P3 will wire `createOrder()` with idempotency and confirmation receipt.
 
 ## How to test
-- Commands:
-  - `npm test` (`src/components/__tests__/PrasadamList.test.tsx`, `src/api/__tests__/mockApi.test.ts`)
+- **Commands**:
+  - `npm test` (`src/components/__tests__/CartAndOrderForm.test.tsx`)
   - `npm run build` (`tsc && vite build`)
-- Steps in the UI (`npm run dev` at `http://localhost:5173`):
-  1. Select different temples in **Select Temple** and verify prasadam items update with `₹` prices.
-  2. Type `ara` in the search box and confirm `Aravana Payasam (Tin)` appears while non-matching items hide.
-  3. Enter a non-matching query and verify the no-match state and **Clear search** action.
-  4. Verify inactive items show an `Inactive` badge and a disabled `Not Available` button.
-  5. On a simulated network error, verify the error alert and **Try Again** button recover the list.
+- **Steps in UI** (`npm run dev` at `http://localhost:5173`):
+  1. Add 2 `Aravana Payasam (Tin)` (₹100 each) and 1 `Unni Appam (Packet of 7)` (₹50) and verify cart total shows `₹250`.
+  2. Refresh the browser and verify the cart items and `₹250` total remain.
+  3. Submit with empty name, invalid phone, and a past date; verify inline errors appear next to each invalid field.
+  4. Fill valid details, select an active collection counter, and submit.
