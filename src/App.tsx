@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createOrder, getCounters, getItems, getTemples } from './api';
 import { Cart } from './components/Cart';
-import { Navbar } from './components/Navbar';
+import { AppView, Navbar } from './components/Navbar';
 import { OrderConfirmation } from './components/OrderConfirmation';
 import { OrderForm, OrderFormValues } from './components/OrderForm';
+import { OrdersList } from './components/OrdersList';
 import { PrasadamList } from './components/PrasadamList';
 import { TempleSelector } from './components/TempleSelector';
 import { useCart } from './hooks/useCart';
 import { CollectionCounter, Order, PrasadamItem, Temple } from './types';
 
+function readInitialViewFromUrl(): AppView {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('view') === 'orders' ? 'orders' : 'book';
+}
+
 export function App() {
+  const [activeView, setActiveView] = useState<AppView>(readInitialViewFromUrl);
+
   const [temples, setTemples] = useState<Temple[]>([]);
   const [templesLoading, setTemplesLoading] = useState<boolean>(true);
   const [templesError, setTemplesError] = useState<string | null>(null);
@@ -40,6 +48,23 @@ export function App() {
     clearCart,
     totalAmount,
   } = useCart();
+
+  const handleChangeView = (view: AppView) => {
+    setActiveView(view);
+    const params = new URLSearchParams(window.location.search);
+    if (view === 'orders') {
+      params.set('view', 'orders');
+    } else {
+      params.delete('view');
+      params.delete('status');
+      params.delete('date');
+      params.delete('phone');
+      params.delete('page');
+    }
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+    window.history.replaceState(null, '', nextUrl);
+  };
 
   const loadTemples = useCallback(async () => {
     setTemplesLoading(true);
@@ -160,10 +185,12 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-background text-text flex flex-col">
-      <Navbar />
+      <Navbar activeView={activeView} onChangeView={handleChangeView} />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
-        {confirmedOrder ? (
+        {activeView === 'orders' ? (
+          <OrdersList />
+        ) : confirmedOrder ? (
           <OrderConfirmation
             order={confirmedOrder}
             onBookAnother={() => setConfirmedOrder(null)}
