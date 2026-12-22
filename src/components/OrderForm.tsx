@@ -118,6 +118,14 @@ export function OrderForm({
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
+      const firstInvalidId = validationErrors.devoteeName
+        ? 'devotee-name'
+        : validationErrors.phoneNumber
+          ? 'phone-number'
+          : validationErrors.counterId
+            ? 'collection-counter'
+            : 'collection-date';
+      document.getElementById(firstInvalidId)?.focus();
       return;
     }
 
@@ -144,6 +152,11 @@ export function OrderForm({
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <div className="sr-only" aria-live="polite">
+          {Object.keys(errors).filter((k) => Boolean(errors[k as keyof OrderFormErrors])).length > 0
+            ? `Form has ${Object.keys(errors).filter((k) => Boolean(errors[k as keyof OrderFormErrors])).length} validation errors.`
+            : ''}
+        </div>
         {/* Devotee Name */}
         <div>
           <label
