@@ -146,7 +146,7 @@ describe('P2 – Cart and Order Form', () => {
     );
 
     expect(
-      screen.getByText(/order details validated for karthik nair/i)
+      await screen.findByText(/prasadam pre-order confirmed/i)
     ).toBeInTheDocument();
   });
 
