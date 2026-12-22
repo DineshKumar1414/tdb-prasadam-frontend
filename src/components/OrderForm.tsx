@@ -23,7 +23,9 @@ interface OrderFormProps {
   onRetryCounters: () => void;
   hasCartItems: boolean;
   hasTempleMismatch: boolean;
-  onSubmitOrder: (values: OrderFormValues) => void;
+  isSubmitting: boolean;
+  submitError: string | null;
+  onSubmitOrder: (values: OrderFormValues) => void | Promise<void>;
 }
 
 function getTodayLocalDate(): string {
@@ -49,6 +51,8 @@ export function OrderForm({
   onRetryCounters,
   hasCartItems,
   hasTempleMismatch,
+  isSubmitting,
+  submitError,
   onSubmitOrder,
 }: OrderFormProps) {
   const today = getTodayLocalDate();
@@ -108,6 +112,8 @@ export function OrderForm({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     const validationErrors = validate();
     setErrors(validationErrors);
 
@@ -359,13 +365,27 @@ export function OrderForm({
           )}
         </div>
 
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-red-300 bg-red-50 p-3 flex items-start gap-2 text-xs text-red-800"
+          >
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Order submission failed</p>
+              <p className="mt-0.5">{submitError}</p>
+            </div>
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={!hasCartItems || hasTempleMismatch}
-          aria-disabled={!hasCartItems || hasTempleMismatch}
+          disabled={!hasCartItems || hasTempleMismatch || isSubmitting}
+          aria-disabled={!hasCartItems || hasTempleMismatch || isSubmitting}
+          aria-busy={isSubmitting}
           className="w-full py-2.5 px-4 rounded-lg bg-maroon hover:bg-maroon-dark disabled:bg-primary-200 disabled:text-muted disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
         >
-          Place Prasadam Order
+          {isSubmitting ? 'Placing Order...' : 'Place Prasadam Order'}
         </button>
       </form>
     </section>
