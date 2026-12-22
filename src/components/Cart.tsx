@@ -25,8 +25,10 @@ export function Cart({
 
   return (
     <section
+      id="cart-section"
+      tabIndex={-1}
       aria-label="Prasadam Cart"
-      className="bg-surface rounded-xl border border-border shadow-sm p-5 space-y-4"
+      className="bg-surface rounded-xl border border-border shadow-sm p-5 space-y-4 scroll-mt-4"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2">

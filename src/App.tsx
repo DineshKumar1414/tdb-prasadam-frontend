@@ -46,6 +46,7 @@ export function App() {
     updateQuantity,
     removeItem,
     clearCart,
+    totalItems,
     totalAmount,
   } = useCart();
 
@@ -185,9 +186,24 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-background text-text flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-gold-400 focus:text-maroon-dark focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <Navbar activeView={activeView} onChangeView={handleChangeView} />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6 focus:outline-none ${
+          activeView === 'book' && !confirmedOrder && cartItems.length > 0
+            ? 'pb-24 lg:pb-8'
+            : ''
+        }`}
+      >
         {activeView === 'orders' ? (
           <OrdersList />
         ) : confirmedOrder ? (
@@ -259,6 +275,35 @@ export function App() {
           </>
         )}
       </main>
+
+      {activeView === 'book' && !confirmedOrder && cartItems.length > 0 && (
+        <div
+          aria-label="Mobile Cart Summary"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-maroon text-white border-t border-gold-400/40 px-4 py-3 shadow-lg"
+        >
+          <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-gold-200 font-medium">
+                {totalItems} {totalItems === 1 ? 'item' : 'items'} in cart
+              </p>
+              <p className="text-base font-bold text-white">
+                ₹{totalAmount.toLocaleString('en-IN')}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const cartEl = document.getElementById('cart-section');
+                cartEl?.scrollIntoView({ behavior: 'smooth' });
+                cartEl?.focus({ preventScroll: true });
+              }}
+              className="px-4 py-2 rounded-lg bg-gold-400 hover:bg-gold-300 text-maroon-dark text-sm font-semibold shrink-0 transition-colors"
+            >
+              View Cart &amp; Checkout
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
