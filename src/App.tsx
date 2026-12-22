@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getCounters, getItems, getTemples } from './api';
+import { createOrder, getCounters, getItems, getTemples } from './api';
 import { Cart } from './components/Cart';
 import { Navbar } from './components/Navbar';
+import { OrderConfirmation } from './components/OrderConfirmation';
 import { OrderForm, OrderFormValues } from './components/OrderForm';
 import { PrasadamList } from './components/PrasadamList';
 import { TempleSelector } from './components/TempleSelector';
 import { useCart } from './hooks/useCart';
-import { CollectionCounter, PrasadamItem, Temple } from './types';
+import { CollectionCounter, Order, PrasadamItem, Temple } from './types';
 
 export function App() {
   const [temples, setTemples] = useState<Temple[]>([]);
@@ -23,10 +24,13 @@ export function App() {
   const [countersLoading, setCountersLoading] = useState<boolean>(false);
   const [countersError, setCountersError] = useState<string | null>(null);
 
-  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
   const itemsRequestIdRef = useRef(0);
   const countersRequestIdRef = useRef(0);
+  const submittingRef = useRef(false);
 
   const {
     cartItems,
@@ -109,7 +113,7 @@ export function App() {
 
   useEffect(() => {
     if (selectedTempleId) {
-      setDraftNotice(null);
+      setSubmitError(null);
       loadItems(selectedTempleId);
       loadCounters(selectedTempleId);
     }
@@ -121,10 +125,37 @@ export function App() {
     Boolean(selectedTempleId) &&
     cartItems.some((ci) => ci.item.templeId !== selectedTempleId);
 
-  const handleOrderSubmit = (values: OrderFormValues) => {
-    setDraftNotice(
-      `Order details validated for ${values.devoteeName} (₹${totalAmount.toLocaleString('en-IN')} on ${values.collectionDate}).`
-    );
+  const handleOrderSubmit = async (values: OrderFormValues) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const order = await createOrder({
+        templeId: selectedTempleId,
+        counterId: values.counterId,
+        devoteeName: values.devoteeName,
+        phoneNumber: values.phoneNumber,
+        collectionDate: values.collectionDate,
+        items: cartItems.map((ci) => ({
+          itemId: ci.item.id,
+          quantity: ci.quantity,
+        })),
+      });
+
+      clearCart();
+      setConfirmedOrder(order);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to place your order. Please try again.'
+      );
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -132,62 +163,73 @@ export function App() {
       <Navbar />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
-        <TempleSelector
-          temples={temples}
-          selectedTempleId={selectedTempleId}
-          onSelectTemple={setSelectedTempleId}
-          loading={templesLoading}
-          error={templesError}
-          onRetry={loadTemples}
-        />
+        {confirmedOrder ? (
+          <OrderConfirmation
+            order={confirmedOrder}
+            onBookAnother={() => setConfirmedOrder(null)}
+          />
+        ) : (
+          <>
+            <TempleSelector
+              temples={temples}
+              selectedTempleId={selectedTempleId}
+              onSelectTemple={setSelectedTempleId}
+              loading={templesLoading}
+              error={templesError}
+              onRetry={loadTemples}
+            />
 
-        {(selectedTempleId || itemsLoading || itemsError) && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            <div className="lg:col-span-2">
-              <PrasadamList
-                key={selectedTempleId}
-                items={items}
-                templeName={selectedTemple?.name}
-                loading={itemsLoading}
-                error={itemsError}
-                onRetry={() => loadItems(selectedTempleId)}
-                onAddItem={(item) => {
-                  setDraftNotice(null);
-                  addItem(item);
-                }}
-              />
-            </div>
-
-            <aside className="space-y-6">
-              <Cart
-                items={cartItems}
-                totalAmount={totalAmount}
-                selectedTempleId={selectedTempleId}
-                onUpdateQuantity={updateQuantity}
-                onRemoveItem={removeItem}
-                onClearCart={clearCart}
-              />
-
-              <OrderForm
-                counters={counters}
-                countersLoading={countersLoading}
-                countersError={countersError}
-                onRetryCounters={() => loadCounters(selectedTempleId)}
-                hasCartItems={cartItems.length > 0}
-                hasTempleMismatch={hasTempleMismatch}
-                onSubmitOrder={handleOrderSubmit}
-              />
-
-              {draftNotice && (
-                <div
-                  role="status"
-                  className="rounded-xl border border-gold-400 bg-gold-50 p-4 text-xs font-medium text-maroon-dark"
-                >
-                  {draftNotice}
+            {(selectedTempleId || itemsLoading || itemsError) && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                <div className="lg:col-span-2">
+                  <PrasadamList
+                    key={selectedTempleId}
+                    items={items}
+                    templeName={selectedTemple?.name}
+                    loading={itemsLoading}
+                    error={itemsError}
+                    onRetry={() => loadItems(selectedTempleId)}
+                    onAddItem={(item) => {
+                      setSubmitError(null);
+                      addItem(item);
+                    }}
+                  />
                 </div>
-              )}
-            </aside>
-          </div>
+
+                <aside className="space-y-6">
+                  <Cart
+                    items={cartItems}
+                    totalAmount={totalAmount}
+                    selectedTempleId={selectedTempleId}
+                    onUpdateQuantity={(id, qty) => {
+                      setSubmitError(null);
+                      updateQuantity(id, qty);
+                    }}
+                    onRemoveItem={(id) => {
+                      setSubmitError(null);
+                      removeItem(id);
+                    }}
+                    onClearCart={() => {
+                      setSubmitError(null);
+                      clearCart();
+                    }}
+                  />
+
+                  <OrderForm
+                    counters={counters}
+                    countersLoading={countersLoading}
+                    countersError={countersError}
+                    onRetryCounters={() => loadCounters(selectedTempleId)}
+                    hasCartItems={cartItems.length > 0}
+                    hasTempleMismatch={hasTempleMismatch}
+                    isSubmitting={isSubmitting}
+                    submitError={submitError}
+                    onSubmitOrder={handleOrderSubmit}
+                  />
+                </aside>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>
