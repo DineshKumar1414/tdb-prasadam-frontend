@@ -1,29 +1,100 @@
-export function App() {
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <header className="bg-temple-maroon text-white shadow-md">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="font-serif-temple text-xl sm:text-2xl font-bold tracking-wide text-temple-gold">
-              Travancore Devaswom Board
-            </h1>
-            <p className="text-xs sm:text-sm text-temple-100">
-              Online Prasadam Pre-Order Portal
-            </p>
-          </div>
-        </div>
-      </header>
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getItems, getTemples } from './api';
+import { Navbar } from './components/Navbar';
+import { PrasadamList } from './components/PrasadamList';
+import { TempleSelector } from './components/TempleSelector';
+import { PrasadamItem, Temple } from './types';
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-          <h2 className="text-lg font-semibold text-slate-900">
-            Base Project Ready
-          </h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Vite + React 18 + TypeScript (strict) + Tailwind CSS + Vitest + typed Mock API
-            initialized on <code className="px-1.5 py-0.5 rounded bg-slate-100">main</code>.
-          </p>
-        </div>
+export function App() {
+  const [temples, setTemples] = useState<Temple[]>([]);
+  const [templesLoading, setTemplesLoading] = useState<boolean>(true);
+  const [templesError, setTemplesError] = useState<string | null>(null);
+
+  const [selectedTempleId, setSelectedTempleId] = useState<string>('');
+
+  const [items, setItems] = useState<PrasadamItem[]>([]);
+  const [itemsLoading, setItemsLoading] = useState<boolean>(false);
+  const [itemsError, setItemsError] = useState<string | null>(null);
+
+  const itemsRequestIdRef = useRef(0);
+
+  const loadTemples = useCallback(async () => {
+    setTemplesLoading(true);
+    setTemplesError(null);
+    try {
+      const data = await getTemples();
+      setTemples(data);
+      if (data.length > 0) {
+        setSelectedTempleId((prev) => prev || data[0].id);
+      }
+    } catch (err) {
+      setTemplesError(
+        err instanceof Error ? err.message : 'Failed to load temples.'
+      );
+    } finally {
+      setTemplesLoading(false);
+    }
+  }, []);
+
+  const loadItems = useCallback(async (templeId: string) => {
+    if (!templeId) return;
+    const requestId = ++itemsRequestIdRef.current;
+
+    setItems([]);
+    setItemsLoading(true);
+    setItemsError(null);
+    try {
+      const data = await getItems(templeId);
+      if (requestId !== itemsRequestIdRef.current) return;
+      setItems(data);
+    } catch (err) {
+      if (requestId !== itemsRequestIdRef.current) return;
+      setItemsError(
+        err instanceof Error ? err.message : 'Failed to load prasadam items.'
+      );
+    } finally {
+      if (requestId === itemsRequestIdRef.current) {
+        setItemsLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTemples();
+  }, [loadTemples]);
+
+  useEffect(() => {
+    if (selectedTempleId) {
+      loadItems(selectedTempleId);
+    }
+  }, [selectedTempleId, loadItems]);
+
+  const selectedTemple = temples.find((t) => t.id === selectedTempleId);
+
+  return (
+    <div className="min-h-screen bg-background text-text flex flex-col">
+      <Navbar />
+
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+        <TempleSelector
+          temples={temples}
+          selectedTempleId={selectedTempleId}
+          onSelectTemple={setSelectedTempleId}
+          loading={templesLoading}
+          error={templesError}
+          onRetry={loadTemples}
+        />
+
+        {(selectedTempleId || itemsLoading || itemsError) && (
+          <PrasadamList
+            key={selectedTempleId}
+            items={items}
+            templeName={selectedTemple?.name}
+            loading={itemsLoading}
+            error={itemsError}
+            onRetry={() => loadItems(selectedTempleId)}
+          />
+        )}
       </main>
     </div>
   );
