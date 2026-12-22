@@ -1,20 +1,22 @@
 ## Problem
-Submit validated prasadam orders through the mock API (`createOrder`), prevent duplicate submissions on double-click/double-tap, preserve cart and form inputs when a network error occurs so devotees can retry, and display a confirmation receipt with order number, collection counter, and total while emptying the cart.
+Counter staff need a dedicated lookup screen to view prasadam orders (collection date, devotee name, items, total in ₹, and status), filter by collection date and status, search by phone number, paginate results, preserve filters/page across refresh, and cancel orders after confirmation.
 
 ## Assumptions
-- Double-submission prevention uses both a synchronous `useRef` lock (`submittingRef`) and React `isSubmitting` state (`disabled` + `aria-busy="true"`) so two clicks within the same render frame still trigger only one `createOrder` call.
-- On `createOrder` failure, `submitError` is shown inline in `OrderForm` and automatically cleared if the devotee edits their cart or retries.
-- On `createOrder` success, the cart is cleared (including `localStorage`) and the view scrolls smoothly to the top of the `OrderConfirmation` receipt.
+- URL query parameters (`?view=orders&status=...&date=...&phone=...&page=...`) are the source of truth for preserving active view, filters, and pagination across page refreshes.
+- Changing any filter (`status`, `date`, or `phone`) automatically resets `page` to `1`.
+- Cancelling an order updates the order's `status` in-place to `CANCELLED` in UI state immediately without reloading the page.
+- `Escape` key or backdrop click dismisses the cancellation confirmation modal (unless a cancellation request is currently in flight).
 
 ## Decisions & trade-offs
-- Chose a dedicated `OrderConfirmation` view rather than a dismissible modal so the receipt (`PRS-...`, counter, items, total) is easy to read and screenshot on both desktop and mobile.
-- Kept `submittingRef` in `App.tsx` alongside `createOrder` so the idempotency guarantee lives directly with the API call.
+- Synced filter/page state using `window.history.replaceState` instead of adding `react-router-dom`, keeping dependencies minimal while satisfying deep-linking and refresh persistence.
+- Added `ordersRequestIdRef` in `OrdersList` to discard stale `getOrders()` responses if staff change filters or pages rapidly.
 
 ## How to test
 - **Commands**:
-  - `npm test` (`src/components/__tests__/OrderConfirmation.test.tsx`)
+  - `npm test` (`src/components/__tests__/OrdersList.test.tsx`)
   - `npm run build` (`tsc && vite build`)
 - **Steps in UI** (`npm run dev` at `http://localhost:5173`):
-  1. Add items to cart, fill valid devotee/counter/date details, and double-click **Place Prasadam Order**: verify only one order is placed.
-  2. On simulated failure, verify cart and form fields remain unchanged and retrying succeeds.
-  3. On confirmation, verify `PRS-...` order number, collection counter, and `₹` total appear, and the cart is empty when clicking **Order More Prasadam**.
+  1. Click **Staff Orders** in the navbar.
+  2. Navigate to page 2, then filter by status `Confirmed`: verify only `CONFIRMED` orders appear and page resets to 1.
+  3. Navigate to page 2 and refresh the browser (`F5`): verify `Staff Orders`, `Confirmed` filter, and `Page 2` persist.
+  4. Click **Cancel Order**, confirm in the dialog, and verify the order badge updates to `CANCELLED` immediately without reloading.
