@@ -59,3 +59,27 @@ npm run build
 | `createOrder(request)` | Place an order with one or more prasadam items |
 | `getOrders(query)` | List orders with filters and pagination |
 | `cancelOrder(orderId)` | Cancel an existing order |
+
+---
+
+## Sample Data
+
+The three temples are real (Sabarimala, Guruvayur, and Chottanikkara). Offerings, prices, collection counters, and seeded orders are illustrative and are not verified official information.
+
+Rules enforced by the storefront and mock API:
+- One temple per order; switching temples with items in the cart prompts to clear the cart first.
+- Collection date must be today or later, and inactive items or inactive counters cannot be ordered or selected.
+- Only confirmed orders can be cancelled from the Staff Orders view.
+
+---
+
+## Development
+
+Each feature was developed on a dedicated branch (`feature/p1-*` through `feature/p5-*`) with documentation in [docs/prs/](https://github.com/DineshKumar1414/tdb-prasadam-frontend/tree/main/docs/prs).
+
+The work was delivered in five pull requests:
+- [Prasadam Items List](https://github.com/DineshKumar1414/tdb-prasadam-frontend/pull/1)
+- [Cart and Order Form](https://github.com/DineshKumar1414/tdb-prasadam-frontend/pull/2)
+- [Order Confirmation](https://github.com/DineshKumar1414/tdb-prasadam-frontend/pull/3)
+- [Staff Orders List](https://github.com/DineshKumar1414/tdb-prasadam-frontend/pull/4)
+- [Mobile and Accessibility](https://github.com/DineshKumar1414/tdb-prasadam-frontend/pull/5)
